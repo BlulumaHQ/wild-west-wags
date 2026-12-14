@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import type React from "react";
+import { HeroStage, type HeroSlide } from "@/components/hero-stage";
 import { CredentialLogos } from "@/components/credentials";
 import { pageHead, SITE } from "@/lib/site";
 
@@ -15,107 +15,105 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const SLIDES = [
+// Hero工廠 H03 Kinetic Statement — one giant phrase per slide, each with its own reveal and text entrance.
+// Header (80px / 96px) is transparent over the hero on the home page.
+const HERO_H =
+  "h-[max(500px,min(600px,calc(100svh-80px)))] md:h-[min(74svh,680px)] lg:h-[max(540px,min(80svh,750px,calc(100svh-70px)))]";
+
+function Statement({
+  eyebrow, giant, body, main = false, primary, secondary,
+}: {
+  eyebrow: string; giant: React.ReactNode; body: React.ReactNode; main?: boolean;
+  primary: { label: string; to: string }; secondary: { label: string; to?: string; href?: string };
+}) {
+  const H = main ? "h1" : "h2";
+  return (
+    <div className="mx-auto flex h-full w-full max-w-[1320px] flex-col justify-end px-5 pb-20 pt-28 text-primary-foreground lg:px-10 lg:pb-24">
+      <p data-hero-in className="eyebrow">{eyebrow}</p>
+      <H
+        data-hero-title
+        className={`mt-4 font-display font-bold tracking-[-0.045em] ${
+          main ? "text-[clamp(46px,min(8vw,13svh),128px)] leading-[0.95]" : "text-[clamp(64px,min(13vw,21svh),200px)] leading-[0.88]"
+        }`}
+      >
+        {giant}
+      </H>
+      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <p data-hero-in className="max-w-xl text-lg opacity-95 max-md:text-base">{body}</p>
+        <div data-hero-in className="flex shrink-0 flex-wrap items-center gap-4">
+          <Link to={primary.to} className="btn-primary">{primary.label}</Link>
+          {secondary.to ? (
+            <Link to={secondary.to} className="btn-outline-light max-sm:hidden">{secondary.label}</Link>
+          ) : (
+            <a href={secondary.href} className="btn-outline-light max-sm:hidden">{secondary.label}</a>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SLIDES: HeroSlide[] = [
   {
-    src: "/assets/kt-41b.webp",
-    alt: "Kelsey with her dog Trigger outdoors in North Vancouver",
-    pos: "object-[32%_8%] lg:object-[32%_18%]",
-    fx: "lg:-ml-[3%] lg:w-[106%] lg:scale-[1.35] lg:origin-bottom-left lg:translate-x-[2.8%]",
+    kind: "designed", canvas: "dots", reveal: "fade", textFx: "chars",
+    content: (
+      <Statement main
+        eyebrow="Dog Walking & Dog Training · North Vancouver"
+        giant={<><span className="block text-[0.42em] font-semibold tracking-[-0.025em] opacity-85">Better communication.</span>Better adventures<br />together.</>}
+        body="Practical, personalized dog training designed to build confidence, strengthen everyday skills, and help you enjoy more of life with your dog."
+        primary={{ label: "Explore Services", to: "/services" }}
+        secondary={{ label: "Get in Touch", to: "/contact" }}
+      />
+    ),
   },
-  { src: "/assets/kt-18.webp", alt: "Kelsey and Trigger together on a walk", pos: "object-[50%_40%] lg:object-[50%_58%]" },
-  { src: "/assets/kt-22b.webp", alt: "Kelsey training with Trigger on a North Shore trail", pos: "object-[50%_45%] lg:object-[50%_62%]" },
-] as const;
+  {
+    kind: "photo", src: "/assets/kt-41b.webp", alt: "Kelsey walking Trigger on a loose leash on a North Vancouver trail", reveal: "shutters", textFx: "words",
+    content: (
+      <Statement
+        eyebrow="01 · Leash Skills"
+        giant={<>Loose<br className="sm:hidden" /> leash.</>}
+        body="Calmer, more connected walks, from busy sidewalks to forest trails, with skills that hold up in the real world."
+        primary={{ label: "Training Services", to: "/services" }}
+        secondary={{ label: "Get in Touch", to: "/contact" }}
+      />
+    ),
+  },
+  {
+    kind: "photo", src: "/assets/kt-18.webp", alt: "Kelsey and Trigger walking together on a North Shore forest path", reveal: "circle", textFx: "blur",
+    content: (
+      <Statement
+        eyebrow="02 · Personalized Dog Walks"
+        giant={<>Wild<br className="sm:hidden" /> walks.</>}
+        body="Personalized dog walks in North Vancouver, with leash skills built into every outing."
+        primary={{ label: "Services + Pricing", to: "/services" }}
+        secondary={{ label: "About Kelsey", to: "/about" }}
+      />
+    ),
+  },
+  {
+    kind: "photo", src: "/assets/kt-22b.webp", alt: "Kelsey kneeling beside Trigger on a North Vancouver trail", reveal: "diagonal", textFx: "lines",
+    content: (
+      <Statement
+        eyebrow="03 · Start Here"
+        giant={<>Let&rsquo;s<br className="sm:hidden" /> talk.</>}
+        body="Tell us about your dog, what you would like to work on, and the kind of support you are looking for."
+        primary={{ label: "Start a Conversation", to: "/contact" }}
+        secondary={{ label: `Call ${SITE.phone}`, href: SITE.tel }}
+      />
+    ),
+  },
+];
 
 function HeroSlider() {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const touchX = useRef<number | null>(null);
-  const reduced = useRef(false);
-
-  useEffect(() => {
-    reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }, []);
-
-  const go = useCallback((n: number) => setIndex((i) => (i + n + SLIDES.length) % SLIDES.length), []);
-
-  useEffect(() => {
-    if (paused || reduced.current) return;
-    const t = setInterval(() => go(1), 6000);
-    return () => clearInterval(t);
-  }, [paused, go]);
-
   return (
-    <section
-      className="relative isolate flex min-h-[88svh] items-end overflow-hidden bg-foreground lg:min-h-[94svh]"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-      onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
-      onTouchEnd={(e) => {
-        const endX = e.changedTouches[0]?.clientX;
-        if (touchX.current == null || endX == null) return;
-        const dx = endX - touchX.current;
-        if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
-        touchX.current = null;
-        setPaused(true);
-      }}
-      aria-roledescription="carousel"
-      aria-label="Wild West Wags photography"
-    >
-      {SLIDES.map((s, i) => (
-        <img
-          key={s.src}
-          src={s.src}
-          alt={i === index ? s.alt : ""}
-          aria-hidden={i !== index}
-          fetchPriority={i === 0 ? "high" : undefined}
-          loading={i === 0 ? undefined : "lazy"}
-          className={`absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-[1400ms] ease-out ${s.pos} ${"fx" in s ? s.fx : ""} ${
-            i === index ? "opacity-100" : "opacity-0"
-          }`}
-        />
-      ))}
-      <div className="absolute inset-0 -z-10 bg-overlay" aria-hidden />
-      <div className="mx-auto w-full max-w-[1320px] px-5 pb-24 pt-40 text-primary-foreground lg:px-10 lg:pb-28">
-        <div className="fade-up max-w-2xl">
-          <p className="eyebrow">Dog Walking &amp; Dog Training · North Vancouver</p>
-          <h1 className="mt-6 text-[2.6rem] font-semibold sm:text-6xl lg:text-[4.25rem]">
-            Better communication.
-            <br />
-            Better adventures together.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg opacity-95">
-            Practical, personalized dog training designed to build confidence, strengthen everyday skills, and help you
-            enjoy more of life with your dog.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link to="/services" className="btn-primary">Explore Services</Link>
-            <Link to="/contact" className="btn-outline-light">Get in Touch</Link>
-          </div>
-        </div>
-      </div>
-      <div className="absolute bottom-8 right-5 flex items-center gap-3 text-white lg:right-10">
-        <div className="flex gap-2" role="tablist" aria-label="Slides">
-          {SLIDES.map((_, i) => (
-            <button
-              key={i}
-              role="tab"
-              aria-selected={i === index}
-              aria-label={`Slide ${i + 1}`}
-              onClick={() => { setIndex(i); setPaused(true); }}
-              className={`h-1 rounded-full transition-all duration-500 ${i === index ? "w-8 bg-white" : "w-3 bg-white/40 hover:bg-white/70"}`}
-            />
-          ))}
-        </div>
-        <button aria-label="Previous slide" onClick={() => { go(-1); setPaused(true); }} className="flex h-10 w-10 items-center justify-center opacity-70 transition hover:opacity-100">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <button aria-label="Next slide" onClick={() => { go(1); setPaused(true); }} className="flex h-10 w-10 items-center justify-center opacity-70 transition hover:opacity-100">
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-    </section>
+    <HeroStage
+      slides={SLIDES}
+      className={`bg-[#0f3614] ${HERO_H}`}
+      overlay="linear-gradient(180deg, rgba(8,20,10,0.5) 0%, rgba(8,20,10,0.22) 32%, rgba(8,20,10,0.5) 62%, rgba(8,20,10,0.82) 100%)"
+      designedBg="radial-gradient(120% 100% at 78% 25%, #26702f 0%, #195420 45%, #0e3313 100%)"
+      canvasColor="#d7ead6"
+      accent="#ffffff"
+    />
   );
 }
 
